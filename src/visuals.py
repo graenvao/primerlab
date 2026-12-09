@@ -280,7 +280,7 @@ def offtarget_heatmap(guides: list[dict], top_n: int = 8) -> go.Figure:
         xgap=3, ygap=3,
     ))
     _layout(fig, title, height=120 + 30 * len(shown))
-    fig.update_xaxes(side="top", showgrid=False)
+    fig.update_xaxes(showgrid=False)
     fig.update_yaxes(autorange="reversed", showgrid=False,
                      tickfont=dict(size=11))
     return fig
