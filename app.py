@@ -20,6 +20,14 @@ from src.examples import EXAMPLE_FASTA  # noqa: E402
 from src.export import flatten_row, rows_to_csv, rows_to_json  # noqa: E402
 from src.primers import SCORE_WEIGHTS as PRIMER_WEIGHTS, design_primers  # noqa: E402
 from src.sequence import gc_content, parse_sequence  # noqa: E402
+from src.visuals import (  # noqa: E402
+    amplicon_map,
+    gc_tm_scatter,
+    offtarget_heatmap,
+    primer_tm_chart,
+    score_breakdown_chart,
+    sequence_map,
+)
 
 DISCLAIMER = (
     "Research and education tool. Scores are transparent heuristics for "
@@ -34,6 +42,8 @@ st.markdown(
     <style>
     .block-container {max-width: 1180px; padding-top: 2.2rem;}
     h1 {letter-spacing: -0.02em;}
+    h2, h3 {letter-spacing: -0.01em;}
+    [data-testid='stMetricValue'] {font-variant-numeric: tabular-nums;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -92,16 +102,19 @@ with tab_guides:
         ),
     )
     try:
-        guides = design_guides(
+        # Score every filtered guide once: the scatter and counts use all
+        # of them, the map and table show the top slice.
+        all_guides = design_guides(
             sequence,
             reference=reference_text.strip() or None,
             gc_min=float(gc_range[0]),
             gc_max=float(gc_range[1]),
-            top_n=top_n,
+            top_n=None,
         )
     except ValueError as exc:
         st.error(str(exc))
-        guides = []
+        all_guides = []
+    guides = all_guides[:top_n]
 
     if not guides:
         st.info(
@@ -109,6 +122,31 @@ with tab_guides:
             "check that the sequence contains NGG PAM sites."
         )
     else:
+        metric_a, metric_b, metric_c, metric_d = st.columns(4)
+        metric_a.metric("Sequence length", f"{len(sequence):,} bp")
+        metric_b.metric("GC content", f"{gc_content(sequence):.1f}%")
+        metric_c.metric("Guides found", f"{len(all_guides):,}")
+        metric_d.metric("Best score", f"{guides[0]['score']:.1f} / 100")
+        st.plotly_chart(sequence_map(guides, len(sequence)),
+                        width="stretch", theme="streamlit")
+        st.caption(
+            "Each bar is a 20 nt protospacer. Forward-strand guides sit "
+            "above the axis, reverse-strand below, and colour encodes the "
+            "total score. Hover any bar for its exact numbers."
+        )
+        chart_left, chart_right = st.columns(2)
+        with chart_left:
+            st.plotly_chart(score_breakdown_chart(guides),
+                            width="stretch", theme="streamlit")
+        with chart_right:
+            st.plotly_chart(offtarget_heatmap(guides),
+                            width="stretch", theme="streamlit")
+        st.plotly_chart(gc_tm_scatter(all_guides),
+                        width="stretch", theme="streamlit")
+        st.caption(
+            "Every filtered guide, not only the top slice. Guides inside "
+            "the shaded 40 to 60% GC band earn full GC points."
+        )
         st.success(f"Showing {len(guides)} ranked guide(s).")
         table = pd.DataFrame([flatten_row(g) for g in guides])
         preferred = [
@@ -180,6 +218,24 @@ with tab_primers:
             "difference between the pair."
         )
     else:
+        metric_a, metric_b, metric_c, metric_d = st.columns(4)
+        metric_a.metric("Sequence length", f"{len(sequence):,} bp")
+        metric_b.metric("GC content", f"{gc_content(sequence):.1f}%")
+        metric_c.metric("Pairs shown", f"{len(pairs):,}")
+        metric_d.metric("Best score", f"{pairs[0]['score']:.1f} / 100")
+        st.plotly_chart(amplicon_map(pairs[0], len(sequence)),
+                        width="stretch", theme="streamlit")
+        st.caption(
+            "The top pair in context: forward primer, amplicon span and "
+            "reverse primer binding sites on the input sequence. Hover "
+            "for sequences, coordinates and Tm values."
+        )
+        st.plotly_chart(primer_tm_chart(pairs),
+                        width="stretch", theme="streamlit")
+        st.caption(
+            "Forward and reverse Tm joined per pair. Short connectors "
+            "mean well matched melting temperatures."
+        )
         st.success(f"Showing {len(pairs)} ranked primer pair(s).")
         table = pd.DataFrame([flatten_row(p) for p in pairs])
         preferred = [

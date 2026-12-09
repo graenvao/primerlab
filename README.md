@@ -51,6 +51,30 @@ numbers are stripped, lowercase is accepted, and invalid characters are
 reported by name. A synthetic 720 bp demo sequence is prefilled so the app
 works instantly. It is not taken from any organism.
 
+## Visualisation
+
+Both tabs open with a metric row (sequence length, GC content, candidates
+found, best score) and charts above the exact-number tables. Hovering any
+chart element shows the same values the table and downloads carry.
+
+- **Guide map**: the top guides drawn on the input sequence, forward
+  strand above the axis and reverse strand below, overlapping guides
+  packed into lanes, bar colour encoding total score, rank 1 outlined.
+- **Score breakdown**: stacked bars of the five score components for the
+  top 8 guides, so the reason for each ranking is visible at a glance.
+- **Near-match heatmap**: MM0 to MM3 counts in the provided reference for
+  the top 8 guides.
+- **GC against Tm scatter**: every guide that passes the filters, coloured
+  by score, with the 40 to 60% GC band that earns full GC points shaded.
+- **Amplicon map**: the top primer pair and its amplicon span drawn on the
+  template sequence with binding-site coordinates.
+- **Primer Tm match**: forward and reverse melting temperatures joined
+  per pair for the top 8 pairs, amplicon size annotated. Short connectors
+  mean well matched pairs.
+
+Charts use a monochrome palette with one burnt-orange accent and
+transparent backgrounds, so they read correctly in light and dark mode.
+
 ## Example run (verified)
 
 On the built-in synthetic demo sequence (720 bp, 45.42% GC), with default
@@ -135,8 +159,9 @@ Run the tests:
 The test suite covers FASTA parsing, invalid input, reverse complement, GC
 content, Tm sanity checks, PAM finding on both strands with hand-built
 sequences, poly-T flagging, off-target counts on a hand-built reference,
-primer pair generation and coordinate checks, no-pair cases, and export
-serialisation.
+primer pair generation and coordinate checks, no-pair cases, export
+serialisation, and chart construction from the demo data (trace counts,
+axis ranges, empty-input handling, breakdown sums).
 
 ## Project structure
 
@@ -146,6 +171,7 @@ src/sequence.py      Parsing, GC, homopolymers, nearest-neighbour Tm, dimer heur
 src/offtarget.py     PAM site finding and near-match scanning in a provided reference
 src/crispr.py        Guide design and heuristic scoring
 src/primers.py       Primer pair design and heuristic scoring
+src/visuals.py       Plotly charts (guide map, breakdowns, amplicon map)
 src/export.py        CSV and JSON serialisation
 src/examples.py      Synthetic demo sequence
 tests/               pytest suite
