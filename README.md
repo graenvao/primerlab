@@ -8,6 +8,14 @@ It sits alongside BioPrep Validator (wet-lab calculations) and PlantDoc AI
 (plant disease imaging) as a first sequence-analysis project: deterministic
 rules, visible scoring, and honest limitations instead of black-box claims.
 
+## Live demo
+
+Try it here: https://graenvao-primerlab.streamlit.app/
+
+The demo opens with a synthetic 720 bp sequence prefilled, so both tools
+show ranked results immediately. Replace it with your own sequence to
+design guides and primers for a real target.
+
 ## What it does
 
 **CRISPR Guides tab**
