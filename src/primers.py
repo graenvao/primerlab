@@ -9,6 +9,8 @@ calculation. Always validate primers experimentally.
 
 from __future__ import annotations
 
+import math
+
 from .sequence import (
     complementarity_run,
     gc_content,
@@ -119,6 +121,9 @@ def design_primers(
     reverse primer binding site, inclusive.
     """
     seq = parse_sequence(template)
+    numeric = [gc_min, gc_max, tm_min, tm_max, max_tm_diff]
+    if not all(math.isfinite(value) for value in numeric):
+        raise ValueError("Primer design parameters must be finite numbers.")
     if not (18 <= primer_len_min <= primer_len_max <= 25):
         raise ValueError("Primer length range must lie within 18-25 nt.")
     if amplicon_min < 2 * primer_len_min or amplicon_max < amplicon_min:
@@ -126,14 +131,16 @@ def design_primers(
             "Amplicon range is invalid: the minimum must fit both primers "
             "and not exceed the maximum."
         )
-    if amplicon_min > len(seq):
-        return []
     if not (0.0 <= gc_min <= gc_max <= 100.0):
         raise ValueError("GC filter must satisfy 0 <= gc_min <= gc_max <= 100.")
     if tm_min > tm_max or max_tm_diff < 0:
         raise ValueError("Tm range or maximum Tm difference is invalid.")
     if top_n < 1:
         raise ValueError("top_n must be at least 1.")
+    if len(seq) > 50_000:
+        raise ValueError("Template sequence is above the 50,000 bp limit for primer design.")
+    if amplicon_min > len(seq):
+        return []
 
     tm_target = (tm_min + tm_max) / 2.0
 
@@ -180,7 +187,7 @@ def design_primers(
                 continue
             if reverse["start"] <= forward["end"]:
                 continue  # primers must not overlap
-            tm_diff = abs(forward["tm_c"] - reverse["tm_c"])
+            tm_diff = round(abs(forward["tm_c"] - reverse["tm_c"]), 2)
             if tm_diff > max_tm_diff:
                 continue
             hetero_run = complementarity_run(forward["sequence"], reverse["sequence"])

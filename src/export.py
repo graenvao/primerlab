@@ -13,11 +13,15 @@ def flatten_row(row: dict, prefix: str = "") -> dict:
     for key, value in row.items():
         name = f"{prefix}.{key}" if prefix else str(key)
         if isinstance(value, dict):
-            flat.update(flatten_row(value, name))
-        elif isinstance(value, list):
-            flat[name] = json.dumps(value)
+            nested = flatten_row(value, name)
+            collisions = set(flat) & set(nested)
+            if collisions:
+                raise ValueError(f"Flattened key collision: {sorted(collisions)[0]}")
+            flat.update(nested)
         else:
-            flat[name] = value
+            if name in flat:
+                raise ValueError(f"Flattened key collision: {name}")
+            flat[name] = json.dumps(value, allow_nan=False) if isinstance(value, list) else value
     return flat
 
 
@@ -40,4 +44,4 @@ def rows_to_csv(rows: list[dict]) -> str:
 
 def rows_to_json(rows: list[dict]) -> str:
     """Serialise result rows to indented JSON text."""
-    return json.dumps(rows, indent=2)
+    return json.dumps(rows, indent=2, allow_nan=False)

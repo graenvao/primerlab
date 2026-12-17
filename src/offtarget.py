@@ -22,14 +22,14 @@ def find_pam_sites(seq: str) -> list[dict]:
     ``guide`` and ``pam`` are written 5' to 3' on the strand the guide
     targets, so a reverse-strand guide is the reverse complement of the
     forward reference segment between ``start`` and ``end``.
-    Sites whose protospacer contains N are skipped.
+    Sites whose protospacer or PAM contains N are skipped.
     """
     seq = validate_sequence(seq)
     sites: list[dict] = []
     for i in range(len(seq) - GUIDE_LENGTH - 2):
         # Forward strand: 20 nt guide followed by NGG.
         pam = seq[i + GUIDE_LENGTH:i + GUIDE_LENGTH + 3]
-        if pam[1:] == "GG":
+        if pam[1:] == "GG" and pam[0] != "N":
             guide = seq[i:i + GUIDE_LENGTH]
             if "N" not in guide:
                 sites.append({
@@ -41,7 +41,7 @@ def find_pam_sites(seq: str) -> list[dict]:
                 })
         # Reverse strand: CCN on the forward sequence, protospacer after it.
         forward_pam = seq[i:i + 3]
-        if forward_pam[:2] == "CC":
+        if forward_pam[:2] == "CC" and forward_pam[2] != "N":
             segment = seq[i + 3:i + 3 + GUIDE_LENGTH]
             if "N" not in segment:
                 sites.append({

@@ -60,6 +60,7 @@ sequence_text = st.text_area(
     "DNA sequence (plain text or single-record FASTA)",
     value=EXAMPLE_FASTA,
     height=180,
+    max_chars=60_000,
     help="The prefilled sequence is a synthetic 720 bp demo sequence, not taken from any organism.",
 )
 st.caption(
@@ -73,9 +74,11 @@ except ValueError as exc:
     st.error(str(exc))
     st.stop()
 
-col_len, col_gc = st.columns(2)
+col_len, col_gc, col_n = st.columns(3)
 col_len.metric("Sequence length", f"{len(sequence):,} bp")
-col_gc.metric("GC content", f"{gc_content(sequence):.1f}%")
+called_bases = sum(base != "N" for base in sequence)
+col_gc.metric("GC content", f"{gc_content(sequence):.1f}%" if called_bases else "N/A")
+col_n.metric("Unknown bases (N)", f"{len(sequence) - called_bases:,}")
 
 tab_guides, tab_primers, tab_about = st.tabs(
     ["CRISPR Guides", "PCR Primers", "About / Methods"]
@@ -95,6 +98,7 @@ with tab_guides:
         "Off-target reference sequence (optional)",
         value="",
         height=90,
+        max_chars=220_000,
         help=(
             "Leave blank to scan within the input sequence itself. Paste a "
             "larger region to check for near-match sites with 0 to 3 "
@@ -113,18 +117,18 @@ with tab_guides:
         )
     except ValueError as exc:
         st.error(str(exc))
-        all_guides = []
-    guides = all_guides[:top_n]
+        all_guides = None
+    guides = all_guides[:top_n] if all_guides is not None else []
 
-    if not guides:
+    if all_guides is not None and not guides:
         st.info(
             "No guides passed the current filters. Widen the GC range, or "
             "check that the sequence contains NGG PAM sites."
         )
-    else:
+    elif guides:
         metric_a, metric_b, metric_c, metric_d = st.columns(4)
         metric_a.metric("Sequence length", f"{len(sequence):,} bp")
-        metric_b.metric("GC content", f"{gc_content(sequence):.1f}%")
+        metric_b.metric("GC content", f"{gc_content(sequence):.1f}%" if called_bases else "N/A")
         metric_c.metric("Guides found", f"{len(all_guides):,}")
         metric_d.metric("Best score", f"{guides[0]['score']:.1f} / 100")
         st.plotly_chart(sequence_map(guides, len(sequence)),
@@ -165,7 +169,8 @@ with tab_guides:
             "Positions are 1-based protospacer coordinates on the forward "
             "input sequence. Guide and PAM are written 5' to 3' on the "
             "targeted strand. MM0 to MM3 count near-match PAM sites in the "
-            "reference, excluding the guide's own locus."
+            "reference. The guide's own locus is excluded only when the "
+            "input sequence occurs exactly once in that reference."
         )
         dl_csv, dl_json = st.columns(2)
         dl_csv.download_button(
@@ -209,18 +214,19 @@ with tab_primers:
         )
     except ValueError as exc:
         st.error(str(exc))
-        pairs = []
+        pairs = None
 
-    if not pairs:
+    if pairs is not None and not pairs:
         st.info(
-            "No primer pair passed the current filters. Try widening the "
-            "amplicon size, Tm or GC ranges, or allowing a larger Tm "
-            "difference between the pair."
+            "The heuristic search returned no primer pairs under these "
+            "settings. This does not prove that no suitable pair exists. "
+            "Try widening the amplicon size, Tm or GC ranges, or allowing "
+            "a larger Tm difference between the pair."
         )
-    else:
+    elif pairs:
         metric_a, metric_b, metric_c, metric_d = st.columns(4)
         metric_a.metric("Sequence length", f"{len(sequence):,} bp")
-        metric_b.metric("GC content", f"{gc_content(sequence):.1f}%")
+        metric_b.metric("GC content", f"{gc_content(sequence):.1f}%" if called_bases else "N/A")
         metric_c.metric("Pairs shown", f"{len(pairs):,}")
         metric_d.metric("Best score", f"{pairs[0]['score']:.1f} / 100")
         st.plotly_chart(amplicon_map(pairs[0], len(sequence)),

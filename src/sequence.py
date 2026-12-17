@@ -166,8 +166,8 @@ def melting_temperature(
         raise ValueError("Melting temperature is undefined for sequences containing N.")
     if len(seq) < 2:
         raise ValueError("Melting temperature needs a sequence of at least 2 bases.")
-    if na_mm <= 0 or primer_nm <= 0:
-        raise ValueError("Salt and primer concentrations must be positive.")
+    if not math.isfinite(na_mm) or not math.isfinite(primer_nm) or na_mm <= 0 or primer_nm <= 0:
+        raise ValueError("Salt and primer concentrations must be positive finite numbers.")
 
     dh = 0.0  # kcal/mol
     ds = 0.0  # cal/mol/K
@@ -225,7 +225,11 @@ def complementarity_run(a: str, b: str) -> int:
     b = validate_sequence(_clean(b))
     if "N" in a or "N" in b:
         return 0
-    return longest_common_substring_len(a, reverse_complement(b))
+    rc_b = reverse_complement(b)
+    for length in range(min(len(a), len(b)), 0, -1):
+        if any(a[i:i + length] in rc_b for i in range(len(a) - length + 1)):
+            return length
+    return 0
 
 
 def three_prime_complementarity_run(a: str, b: str) -> int:

@@ -96,9 +96,13 @@ settings:
 ### Coordinate convention
 
 Positions are 1-based and inclusive, counted on the forward input sequence.
-For a guide, start and end delimit the 20 nt protospacer. Guide and PAM are
-written 5' to 3' on the targeted strand, so a reverse-strand guide is the
-reverse complement of the forward segment between start and end. For
+For a guide, start and end delimit the 20 nt protospacer on that forward
+sequence; they are not cleavage coordinates. The strand field says which
+strand carries the protospacer sequence. Guide and PAM are written 5' to 3'
+on that strand, so a reverse-strand guide is the reverse complement of the
+forward segment between start and end. The guide's own locus is excluded
+from off-target counts only when the input sequence occurs exactly once in
+the reference, giving a verified coordinate offset. For
 primers, start and end delimit the binding site on the forward template;
 the reverse primer sequence is the reverse complement of its binding site.
 Amplicon size runs from the first base of the forward binding site to the
@@ -182,7 +186,11 @@ tests/               pytest suite
 - SpCas9 with NGG PAM only. No other Cas enzymes or PAM variants.
 - Off-target scanning only covers the reference sequence you provide
   (limit 200,000 bp). There is no genome-wide search, so a clean MM0 to MM3
-  result says nothing about the rest of a genome.
+  result says nothing about the rest of a genome. Guide and primer input
+  sequences are limited to 50,000 bp.
+- Primer search is heuristic and prunes candidates before pairing. An empty
+  result means this search returned no pair under the chosen settings; it
+  does not prove that no suitable pair exists.
 - Guide and primer scores are transparent heuristics, not validated
   predictors of cutting efficiency or PCR success.
 - Tm values assume 50 mM Na+ and 250 nM primer, with no Mg2+ or DMSO terms.

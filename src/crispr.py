@@ -10,6 +10,8 @@ be read as a probability that a guide will cut.
 
 from __future__ import annotations
 
+import math
+
 from .offtarget import MAX_REFERENCE_LENGTH, find_pam_sites, scan_offtargets
 from .sequence import (
     complementarity_run,
@@ -107,12 +109,15 @@ def design_guides(
 
     ``sequence`` and ``reference`` accept plain text or single-record FASTA.
     When ``reference`` is omitted, off-targets are scanned within the input
-    sequence itself. A site at the guide's own strand and start position in
-    the reference is treated as the guide's own locus and excluded from its
-    off-target counts. Positions are 1-based protospacer coordinates on the
-    forward input sequence (see offtarget.find_pam_sites).
+    sequence itself. The guide's own locus is excluded only when the input
+    sequence occurs exactly once in the reference, so its coordinate offset
+    is verified. If that relationship cannot be verified, no site is
+    excluded. Positions are 1-based protospacer coordinates on the forward
+    input sequence (see offtarget.find_pam_sites).
     """
     seq = parse_sequence(sequence)
+    if len(seq) > 50_000:
+        raise ValueError("Input sequence is above the 50,000 bp limit for guide design.")
     ref = parse_sequence(reference) if reference else seq
     if len(ref) > MAX_REFERENCE_LENGTH:
         raise ValueError(
@@ -120,11 +125,15 @@ def design_guides(
             f"{MAX_REFERENCE_LENGTH:,} bp limit for this scan. "
             "Paste a smaller region around your target instead."
         )
-    if not (0.0 <= gc_min <= gc_max <= 100.0):
+    if not math.isfinite(gc_min) or not math.isfinite(gc_max) or not (0.0 <= gc_min <= gc_max <= 100.0):
         raise ValueError("GC filter must satisfy 0 <= gc_min <= gc_max <= 100.")
     if top_n is not None and top_n < 1:
         raise ValueError("top_n must be at least 1.")
 
+    # Exclude the guide's own locus only with a verified coordinate mapping:
+    # the input must occur exactly once in the reference.
+    first_offset = ref.find(seq)
+    reference_offset = first_offset if first_offset >= 0 and ref.find(seq, first_offset + 1) < 0 else None
     ref_sites = find_pam_sites(ref)
     results: list[dict] = []
     for site in find_pam_sites(seq):
@@ -135,7 +144,10 @@ def design_guides(
         scan = scan_offtargets(
             guide,
             ref,
-            exclude_site=(site["strand"], site["start"]),
+            exclude_site=(
+                (site["strand"], site["start"] + reference_offset)
+                if reference_offset is not None else None
+            ),
             sites=ref_sites,
         )
         scored = score_guide(guide, scan["counts"])
