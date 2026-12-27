@@ -16,6 +16,15 @@ The demo opens with a synthetic 720 bp sequence prefilled, so both tools
 show ranked results immediately. Replace it with your own sequence to
 design guides and primers for a real target.
 
+## Workbench refresh
+
+The interface now identifies input provenance, separates classroom example,
+results and methods, makes reference scope and heuristic limitations explicit,
+and lets a visitor restore the built-in synthetic example. Sample-only
+metadata downloads contain its fingerprint and existing settings, not oligo
+sequences. Existing CSV/JSON export formats, algorithms, scoring and verified
+sample outputs are unchanged.
+
 ## What it does
 
 **CRISPR Guides tab**

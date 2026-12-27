@@ -7,6 +7,8 @@ candidates, not validated efficacy predictions. Validate experimentally.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -36,52 +38,90 @@ DISCLAIMER = (
     "provide. Validate every design experimentally. Not for clinical use."
 )
 
-st.set_page_config(page_title="PrimerLab", page_icon="🧬", layout="wide")
+st.set_page_config(page_title="PrimerLab", page_icon="P", layout="wide")
 st.markdown(
     """
     <style>
-    .block-container {max-width: 1180px; padding-top: 2.2rem;}
-    h1 {letter-spacing: -0.02em;}
-    h2, h3 {letter-spacing: -0.01em;}
+    .block-container {max-width: 1180px; padding-top: 2.5rem; padding-bottom: 4rem;}
+    h1 {font-size: clamp(2.2rem, 5vw, 3.4rem); letter-spacing: -.06em; line-height: 1.04;}
+    h2, h3 {letter-spacing: -.025em;}
     [data-testid='stMetricValue'] {font-variant-numeric: tabular-nums;}
+    [data-testid='stMetricLabel'] {font-size: .82rem; letter-spacing: .025em;}
+    .lab-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;
+      margin:.4rem 0 1.4rem;padding:.9rem 0;border-block:1px solid rgba(120,120,120,.3);}
+    .lab-summary dt {font-size:.82rem;line-height:1.25;margin:0 0 .3rem;}
+    .lab-summary dd {font-size:clamp(1.35rem,4vw,2.05rem);font-variant-numeric:tabular-nums;margin:0;}
+    .lab-overline {font-family: monospace; text-transform: uppercase; font-size: .74rem;
+      letter-spacing: .15em; color: inherit; border-left: 3px solid #C65D35; padding-left: .65rem;}
+    @media (max-width: 600px) {.block-container {padding-top: 1.2rem; padding-left: 1rem; padding-right: 1rem;}}
     </style>
+    <p class="lab-overline">Revo / Laboratory engineering / 02</p>
     """,
     unsafe_allow_html=True,
 )
 st.title("PrimerLab")
+st.write("Sequence analysis with an inspectable, rule-based score.")
 st.caption(
-    "CRISPR guide and PCR primer design with transparent, rule-based scoring. "
-    "Built by Muhammad Revo Akbar Alrasyid (Revo), Bioengineering student at "
-    "Dalian University of Technology."
+    "Research and classroom demonstration • Muhammad Revo Akbar Alrasyid • "
+    "Dalian University of Technology"
 )
-st.warning(DISCLAIMER)
+st.warning("Educational only: heuristic scores are not efficacy or success predictions. Reference scanning is limited in scope. Not for clinical use.")
 
-sequence_text = st.text_area(
-    "DNA sequence (plain text or single-record FASTA)",
-    value=EXAMPLE_FASTA,
-    height=180,
-    max_chars=60_000,
-    help="The prefilled sequence is a synthetic 720 bp demo sequence, not taken from any organism.",
-)
-st.caption(
-    "Prefilled with a synthetic demo sequence so the tools run instantly. "
-    "Replace it with your own target sequence."
-)
+
+def _reset_example():
+    """Restore the existing bundled synthetic example, not an external target."""
+    st.session_state["sequence_text"] = EXAMPLE_FASTA
+    st.session_state["reference_text"] = ""
+
+
+def _sample_record(sequence: str, workflow: str, total: int, shown: int, settings: dict) -> str:
+    """Metadata only. No oligo sequences or new analysis results are included."""
+    if sequence != parse_sequence(EXAMPLE_FASTA):
+        raise ValueError("Sample metadata is available only for the bundled synthetic example.")
+    return json.dumps({
+        "schema": "primerlab-education-sample-v1",
+        "source": "Bundled synthetic example (not from an organism)",
+        "sequence_length_bp": len(sequence),
+        "sequence_sha256": hashlib.sha256(sequence.encode("ascii")).hexdigest(),
+        "workflow": workflow, "returned_count": total, "displayed_count": shown,
+        "settings": settings,
+        "disclaimer": DISCLAIMER,
+    }, indent=2)
+
+
+with st.expander("01 / Input workspace — edit sequence", expanded=False):
+    st.button("Restore bundled synthetic example", on_click=_reset_example, key="restore_example")
+    sequence_text = st.text_area(
+        "DNA sequence (plain text or single-record FASTA)",
+        value=EXAMPLE_FASTA,
+        height=160,
+        max_chars=60_000,
+        key="sequence_text",
+        help="The example is synthetic, not taken from any organism.",
+    )
+    st.caption("Avoid uploading confidential, personally identifiable, or sensitive biological material.")
 
 try:
     sequence = parse_sequence(sequence_text)
 except ValueError as exc:
-    st.error(str(exc))
+    st.error(f"Input not accepted: {exc}")
+    st.caption("Use a single DNA record or restore the bundled classroom example.")
     st.stop()
-
-col_len, col_gc, col_n = st.columns(3)
-col_len.metric("Sequence length", f"{len(sequence):,} bp")
+example_active = sequence == parse_sequence(EXAMPLE_FASTA)
+st.caption("Input source: bundled synthetic example" if example_active
+           else "Input source: session-provided sequence")
 called_bases = sum(base != "N" for base in sequence)
-col_gc.metric("GC content", f"{gc_content(sequence):.1f}%" if called_bases else "N/A")
-col_n.metric("Unknown bases (N)", f"{len(sequence) - called_bases:,}")
+gc_label = f"{gc_content(sequence):.1f}%" if called_bases else "N/A"
+st.markdown(
+    f"""<dl class="lab-summary" aria-label="Input sequence summary">
+    <div><dt>Sequence length</dt><dd>{len(sequence):,} bp</dd></div>
+    <div><dt>GC content</dt><dd>{gc_label}</dd></div>
+    <div><dt>Unknown bases (N)</dt><dd>{len(sequence) - called_bases:,}</dd></div>
+    </dl>""", unsafe_allow_html=True,
+)
 
 tab_guides, tab_primers, tab_about = st.tabs(
-    ["CRISPR Guides", "PCR Primers", "About / Methods"]
+    ["02 / CRISPR guides", "03 / PCR primers", "04 / Methods"]
 )
 
 with tab_guides:
@@ -98,6 +138,7 @@ with tab_guides:
         "Off-target reference sequence (optional)",
         value="",
         height=90,
+        key="reference_text",
         max_chars=220_000,
         help=(
             "Leave blank to scan within the input sequence itself. Paste a "
@@ -120,6 +161,10 @@ with tab_guides:
         all_guides = None
     guides = all_guides[:top_n] if all_guides is not None else []
 
+    st.caption(
+        "Reference scope: input sequence only" if not reference_text.strip() else
+        "Reference scope: session-provided sequence. Completeness is not established."
+    )
     if all_guides is not None and not guides:
         st.info(
             "No guides passed the current filters. Widen the GC range, or "
@@ -130,7 +175,7 @@ with tab_guides:
         metric_a.metric("Sequence length", f"{len(sequence):,} bp")
         metric_b.metric("GC content", f"{gc_content(sequence):.1f}%" if called_bases else "N/A")
         metric_c.metric("Guides found", f"{len(all_guides):,}")
-        metric_d.metric("Best score", f"{guides[0]['score']:.1f} / 100")
+        metric_d.metric("Best heuristic", f"{guides[0]['score']:.1f} / 100")
         st.plotly_chart(sequence_map(guides, len(sequence)),
                         width="stretch", theme="streamlit")
         st.caption(
@@ -151,7 +196,8 @@ with tab_guides:
             "Every filtered guide, not only the top slice. Guides inside "
             "the shaded 40 to 60% GC band earn full GC points."
         )
-        st.success(f"Showing {len(guides)} ranked guide(s).")
+        st.subheader("Result records")
+        st.caption(f"Showing {len(guides)} ranked guide(s); score is not efficacy.")
         table = pd.DataFrame([flatten_row(g) for g in guides])
         preferred = [
             "rank", "guide", "pam", "strand", "start", "end", "gc_percent",
@@ -181,6 +227,15 @@ with tab_guides:
             "Download guides JSON", rows_to_json(guides),
             file_name="primerlab_guides.json", mime="application/json",
         )
+        if example_active and not reference_text.strip():
+            st.download_button(
+                "Download classroom run metadata",
+                _sample_record(sequence, "guides", len(all_guides), len(guides),
+                               {"gc_range_percent": gc_range, "top_n": top_n, "reference": "bundled sample"}),
+                "primerlab_sample_guides_metadata.json", "application/json",
+                key="sample_guides",
+            )
+
 
 with tab_primers:
     st.subheader("PCR primer pairs")
@@ -228,7 +283,7 @@ with tab_primers:
         metric_a.metric("Sequence length", f"{len(sequence):,} bp")
         metric_b.metric("GC content", f"{gc_content(sequence):.1f}%" if called_bases else "N/A")
         metric_c.metric("Pairs shown", f"{len(pairs):,}")
-        metric_d.metric("Best score", f"{pairs[0]['score']:.1f} / 100")
+        metric_d.metric("Best heuristic", f"{pairs[0]['score']:.1f} / 100")
         st.plotly_chart(amplicon_map(pairs[0], len(sequence)),
                         width="stretch", theme="streamlit")
         st.caption(
@@ -242,7 +297,8 @@ with tab_primers:
             "Forward and reverse Tm joined per pair. Short connectors "
             "mean well matched melting temperatures."
         )
-        st.success(f"Showing {len(pairs)} ranked primer pair(s).")
+        st.subheader("Result records")
+        st.caption(f"Showing {len(pairs)} ranked primer pair(s); score is not a success prediction.")
         table = pd.DataFrame([flatten_row(p) for p in pairs])
         preferred = [
             "rank", "forward.sequence", "reverse.sequence", "amplicon_size",
@@ -270,9 +326,23 @@ with tab_primers:
             "Download primer pairs JSON", rows_to_json(pairs),
             file_name="primerlab_primers.json", mime="application/json",
         )
+        if example_active:
+            st.download_button(
+                "Download classroom run metadata",
+                _sample_record(sequence, "primers", len(pairs), len(pairs),
+                               {"amplicon_range_bp": [amplicon_min, amplicon_max],
+                                "primer_length_nt": len_range, "tm_range_c": tm_range,
+                                "gc_range_percent": primer_gc, "max_tm_diff_c": max_tm_diff,
+                                "top_pairs": top_pairs}),
+                "primerlab_sample_primers_metadata.json", "application/json",
+                key="sample_primers",
+            )
+
 
 with tab_about:
-    st.subheader("Methods")
+    st.subheader("Methods and evidence")
+    st.warning("No experimental performance estimate is established by this interface. A 100-point heuristic score is not a 100% probability.")
+    st.caption("Read the documented assumptions before interpreting a result.")
     st.write(
         "Guides: all 20 nt protospacers next to an NGG PAM on both strands "
         "of the input sequence (SpCas9 only). Off-target counts cover "
@@ -309,3 +379,6 @@ with tab_about:
         "Rule Set 2."
     )
     st.warning(DISCLAIMER)
+
+st.divider()
+st.caption("PrimerLab • Educational portfolio workbench • [Source code](https://github.com/graenvao/primerlab)")
